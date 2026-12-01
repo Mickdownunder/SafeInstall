@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { access, cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -124,6 +124,32 @@ export function releaseManifest(manifest) {
   return { ...published, bundleDependencies: Object.keys(manifest.dependencies ?? {}).sort() };
 }
 
+/**
+ * Every packed path the release does not intend to ship. The tarball holds the
+ * manifest, the root files that package.json lists, one compiled module per
+ * source file and the bundled runtime dependencies. Anything else, such as a
+ * plugin build a test left in dist or a stale module whose source is gone,
+ * stops the release instead of reaching the registry under the digest.
+ */
+export function unexpectedReleaseFiles(packedPaths, { rootFiles, modules, bundled }) {
+  const allowed = new Set(["package.json", ...rootFiles, ...modules.map((module) => `dist/${module}.js`)]);
+  const bundledRoots = bundled.map((name) => `node_modules/${name}/`);
+  return packedPaths
+    .filter((packedPath) => !allowed.has(packedPath) && !bundledRoots.some((root) => packedPath.startsWith(root)))
+    .sort();
+}
+
+/** Every TypeScript source module below src, as a path without extension. */
+async function sourceModules(directory, prefix = "") {
+  const modules = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) modules.push(...await sourceModules(path.join(directory, entry.name), relative));
+    else if (entry.name.endsWith(".ts")) modules.push(relative.slice(0, -".ts".length));
+  }
+  return modules.sort();
+}
+
 /** Every installed package name below node_modules, scoped names included. */
 async function installedNames(nodeModules) {
   const names = [];
@@ -149,13 +175,29 @@ async function main() {
     manifest,
     parse(await readFile(path.join(projectRoot, "pnpm-lock.yaml"), "utf8"))
   );
-  await access(path.join(projectRoot, "dist", "cli.js")).catch(() => fail("dist/cli.js is missing; build first"));
+  const rootFiles = manifest.files.filter((entry) => entry !== "dist");
+  if (rootFiles.length !== manifest.files.length - 1) fail('package.json "files" must list "dist" exactly once');
+  const modules = await sourceModules(path.join(projectRoot, "src"));
 
   const staging = await mkdtemp(path.join(os.tmpdir(), "safeinstall-release-"));
   try {
-    for (const entry of manifest.files) {
+    for (const entry of rootFiles) {
       await cp(path.join(projectRoot, entry), path.join(staging, entry), { recursive: true });
     }
+    // dist is compiled from src into the staging directory, never copied from
+    // the working tree: tests write into the working tree's dist (the plugin
+    // build does), and none of that belongs in the package.
+    await execFileAsync(
+      process.execPath,
+      [
+        path.join(projectRoot, "node_modules", "typescript", "bin", "tsc"),
+        "-p",
+        path.join(projectRoot, "tsconfig.build.json"),
+        "--outDir",
+        path.join(staging, "dist")
+      ],
+      { cwd: projectRoot }
+    );
     await writeFile(path.join(staging, "package.json"), `${JSON.stringify(releaseManifest(manifest), null, 2)}\n`);
     await writeFile(path.join(staging, "package-lock.json"), `${JSON.stringify(lockfile, null, 2)}\n`);
 
@@ -189,6 +231,13 @@ async function main() {
     if (JSON.stringify([...bundled].sort()) !== JSON.stringify(expected.sort())) {
       fail(`the tarball bundles ${bundled.join(", ")}, expected ${expected.join(", ")}`);
     }
+    const unexpected = unexpectedReleaseFiles(
+      (packed.files ?? []).map((file) => file.path),
+      { rootFiles, modules, bundled: expected }
+    );
+    if (unexpected.length > 0) fail(`the tarball carries files the release does not ship: ${unexpected.join(", ")}`);
+    const missing = modules.filter((module) => !(packed.files ?? []).some((file) => file.path === `dist/${module}.js`));
+    if (missing.length > 0) fail(`the tarball lacks compiled modules: ${missing.join(", ")}`);
     console.log(`Packed ${packed.filename} with ${bundled.length} bundled runtime dependencies.`);
   } finally {
     await rm(staging, { recursive: true, force: true });

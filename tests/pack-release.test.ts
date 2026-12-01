@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-import { buildRuntimeLockfile, releaseManifest } from "../scripts/pack-release.mjs";
+import { buildRuntimeLockfile, releaseManifest, unexpectedReleaseFiles } from "../scripts/pack-release.mjs";
 import { projectRoot } from "./cli-e2e-helpers";
 
 /**
@@ -86,6 +86,39 @@ describe("release lockfile from pnpm-lock.yaml", () => {
     expect(() => buildRuntimeLockfile(manifest({ semver: "^7.9.0" }), lockfile())).toThrow("package.json asks for ^7.9.0");
     expect(() => buildRuntimeLockfile(manifest({ semver: "^7.0.0", yaml: "^2.0.0" }), lockfile())).toThrow("differ");
     expect(() => buildRuntimeLockfile(manifest(), { ...lockfile(), lockfileVersion: "6.0" })).toThrow("version 9.0");
+  });
+
+  it("ships only the manifest, the listed root files, one module per source file and the bundled dependencies", () => {
+    const intended = { rootFiles: ["README.md", "LICENSE"], modules: ["cli", "project-installs/npm"], bundled: ["semver", "@scope/pkg"] };
+    const clean = [
+      "package.json",
+      "README.md",
+      "LICENSE",
+      "dist/cli.js",
+      "dist/project-installs/npm.js",
+      "node_modules/semver/package.json",
+      "node_modules/@scope/pkg/index.js"
+    ];
+    expect(unexpectedReleaseFiles(clean, intended)).toEqual([]);
+
+    // What 0.16.0 carried: the plugin build a test left in dist.
+    const leaked = [
+      ...clean,
+      "dist/plugins/safeinstall/runtime/node_modules/cross-spawn/index.js",
+      "dist/safeinstall-plugin-0.1.1.tgz",
+      "dist/removed-module.js",
+      "node_modules/cross-spawn/index.js",
+      "node_modules/semver-evil/index.js",
+      "package-lock.json"
+    ];
+    expect(unexpectedReleaseFiles(leaked, intended)).toEqual([
+      "dist/plugins/safeinstall/runtime/node_modules/cross-spawn/index.js",
+      "dist/removed-module.js",
+      "dist/safeinstall-plugin-0.1.1.tgz",
+      "node_modules/cross-spawn/index.js",
+      "node_modules/semver-evil/index.js",
+      "package-lock.json"
+    ]);
   });
 
   it("publishes the manifest with every runtime dependency bundled and no devDependencies", () => {

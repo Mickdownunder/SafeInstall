@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The published package no longer carries the agent plugin build. 0.16.0 shipped `dist/plugins/` and `dist/safeinstall-plugin-0.1.1.tgz` (about 5000 files, 145 third-party packages, 13.6 MB packed), because a test writes the plugin into the working tree's `dist` before the release is packed and the release copied that directory. Nothing in the CLI loaded those files; the SHA-512 that the Action and the trust workflow check covered them. The release now compiles `dist` from `src` into its staging directory and refuses a tarball that holds any file other than `package.json`, the root files `package.json` lists, one compiled module per source file and the bundled runtime dependencies. The plugin is distributed through its own GitHub release, unchanged.
+
 ## 0.16.0 - 2026-11-18
 
 ### Fixed
