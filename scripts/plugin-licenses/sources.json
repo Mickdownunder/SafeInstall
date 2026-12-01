@@ -11,12 +11,12 @@
   },
   {
     "name": "@sigstore/verify",
-    "version": "4.1.0",
+    "version": "4.1.4",
     "license": "Apache-2.0",
     "file": "Apache-2.0-sigstore.txt",
     "sha256": "364a130d2ca340bd56eb1e6d045fc6929bb0f9d0aa018f2c1949b29517e1cdd0",
-    "source": "https://raw.githubusercontent.com/sigstore/sigstore-js/d406ea60b342ca37cdeecd7afedb992cd189db92/LICENSE",
-    "packageSource": "https://registry.npmjs.org/@sigstore%2fverify/4.1.0",
+    "source": "https://raw.githubusercontent.com/sigstore/sigstore-js/0165ccef11a8d39e60b4cb99b35201962ab5ace2/LICENSE",
+    "packageSource": "https://registry.npmjs.org/@sigstore%2fverify/4.1.4",
     "attribution": "Exact upstream LICENSE at the published release commit, including Copyright 2023 The Sigstore Authors. Existing source copyright headers remain unchanged."
   },
   {
