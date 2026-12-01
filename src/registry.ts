@@ -259,7 +259,8 @@ export class RegistryClient {
 
       if (isTimeoutError(error)) {
         throw new Error(
-          `Registry error: timed out while fetching tarball metadata for ${packageName}@${version}.`
+          `Registry error: timed out while fetching tarball metadata for ${packageName}@${version}.`,
+          { cause: error }
         );
       }
 
@@ -338,7 +339,7 @@ export class RegistryClient {
       }
 
       if (isTimeoutError(error)) {
-        throw new Error(`Registry error: timed out while fetching ${packageLabel}.`);
+        throw new Error(`Registry error: timed out while fetching ${packageLabel}.`, { cause: error });
       }
 
       throw error;

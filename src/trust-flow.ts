@@ -8,6 +8,7 @@ import { loadConfig } from "./config";
 import { detectHiddenUnicode } from "./hidden-unicode";
 import { formatCommand } from "./output";
 import { findAncestorMarker, isActiveMarkerValue } from "./process-ancestry";
+import { approvalReviewLines, orderFindingsForReview } from "./trust-approve-review";
 import { parseCiProvider, scaffoldCiWorkflow } from "./trust-ci";
 import type { CiProvider } from "./trust-ci";
 import {
@@ -168,7 +169,6 @@ function parseMode(argv: string[]): TrustSurfaceMode | Error {
     let value: string | undefined;
     if (token === "--mode") {
       value = argv[index + 1];
-      index += 1;
     } else if (token.startsWith("--mode=")) {
       value = token.slice("--mode=".length);
     } else {
@@ -562,12 +562,13 @@ export async function runTrustApproveFlow(
     `Project: ${root}`,
     ""
   ];
-  for (const finding of status.findings) {
+  for (const finding of orderFindingsForReview(status.findings)) {
     reviewLines.push(`- ${finding.message}`);
   }
   for (const warning of status.instructionWarnings) {
     reviewLines.push(`- ${warning}`);
   }
+  reviewLines.push(...(await approvalReviewLines(root, status.drift?.files ?? [], status.findings)));
 
   const unicodePaths = new Set<string>([
     ...(status.drift?.newHiddenUnicode.map((entry) => entry.path) ?? []),

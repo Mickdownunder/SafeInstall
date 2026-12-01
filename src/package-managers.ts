@@ -78,7 +78,7 @@ export async function runPackageManager(
   } catch (error) {
     if (error instanceof WindowsCommandResolutionError) {
       // Same message the POSIX path produces when spawn emits ENOENT below.
-      throw new Error(`Package manager "${options.manager}" was not found in PATH.`);
+      throw new Error(`Package manager "${options.manager}" was not found in PATH.`, { cause: error });
     }
     throw error;
   }
