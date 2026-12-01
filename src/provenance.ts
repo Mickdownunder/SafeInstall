@@ -611,7 +611,7 @@ export async function verifyProvenance(
   const url = attestationUrl(input.registryUrl, input.packageName, input.version);
   const cacheKey = `${input.registryUrl}|${input.packageName}@${input.version}`;
 
-  let rawResponse: NpmAttestationResponse | null = null;
+  let rawResponse: NpmAttestationResponse | null;
   try {
     rawResponse = await deps.fetchAttestations(url, input.signal);
     if (rawResponse) {

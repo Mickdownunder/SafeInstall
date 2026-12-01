@@ -221,7 +221,8 @@ async function setupClient(cwd: string, client: GuardSetupClient): Promise<Guard
       parsed = JSON.parse(raw);
     } catch (error) {
       throw new Error(
-        `Cannot update ${configPath}: the file is not valid JSON (${error instanceof Error ? error.message : String(error)}). Fix it manually, then re-run safeinstall guard install.`
+        `Cannot update ${configPath}: the file is not valid JSON (${error instanceof Error ? error.message : String(error)}). Fix it manually, then re-run safeinstall guard install.`,
+        { cause: error }
       );
     }
     if (!isRecord(parsed)) {
