@@ -19,6 +19,8 @@ import {
 } from "../src/trust-ledger";
 import { checkTrustSurface, partitionTrustFindings } from "../src/trust-surface-check";
 import { cleanupTempDirs, createTempDir } from "./cli-e2e-helpers";
+import { commitAll, createRepoFixture } from "./helpers/git-fixture";
+import { approvalReviewLines } from "../src/trust-approve-review";
 import { present } from "./helpers/present";
 
 afterAll(async () => {
@@ -607,6 +609,76 @@ describe("runTrustApproveFlow", () => {
     const approve = await runTrustApproveFlow(root, ["trust", "approve"], { humanGate: noTty });
     expect(approve.decision).toBe("block");
     expect(present(approve.reasons[0]).code).toBe("trust-approve-not-interactive");
+  });
+
+  async function reviewText(root: string): Promise<string> {
+    const written: string[] = [];
+    const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: string | Uint8Array) => {
+      written.push(String(chunk));
+      return true;
+    });
+    try {
+      const approve = await runTrustApproveFlow(root, ["trust", "approve"], { humanGate: approvingGate() });
+      expect(approve.decision).toBe("allow");
+    } finally {
+      spy.mockRestore();
+    }
+    return written.join("");
+  }
+
+  it("leads with enforcement changes and names the diff against the last approved commit", async () => {
+    const repos: string[] = [];
+    const { dir, cleanup } = await createRepoFixture(repos);
+    try {
+      await seedProjectAt(dir);
+      await runTrustLockFlow(dir, ["trust", "lock"]);
+      const approved = commitAll(dir, "approved trust surface");
+
+      await writeFile(path.join(dir, "AGENTS.md"), "# rules, edited\n");
+      await writeFile(path.join(dir, ".cursor", "hooks.json"), JSON.stringify({ version: 1, changed: true }));
+      await mkdir(path.join(dir, ".claude"), { recursive: true });
+      await writeFile(path.join(dir, ".claude", "settings.json"), "{}\n");
+
+      const review = await reviewText(dir);
+      expect(review).toContain("Enforcement files changed");
+      expect(review.indexOf("Enforcement surface drift")).toBeLessThan(review.indexOf("Instruction surface drift"));
+      expect(review).toContain(`git diff ${approved.slice(0, 12)} -- .cursor/hooks.json AGENTS.md`);
+      expect(review).toMatch(/New since the last approval, read in full:\n {2}\.claude\/settings\.json/);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("offers no diff base when the committed lock or its history is in doubt", async () => {
+    const repos: string[] = [];
+    const { dir, cleanup } = await createRepoFixture(repos);
+    try {
+      await seedProjectAt(dir);
+      await runTrustLockFlow(dir, ["trust", "lock"]);
+      commitAll(dir, "possibly forged lock");
+      const files = [{ path: ".cursor/hooks.json", kind: "enforcement" as const, change: "modified" as const }];
+
+      const trusted = (await approvalReviewLines(dir, files, [])).join("\n");
+      expect(trusted).toContain("git diff ");
+      for (const kind of ["lock-forged", "ledger-mismatch", "mirror-mismatch"] as const) {
+        const lines = (await approvalReviewLines(dir, files, [{ kind, message: kind }])).join("\n");
+        expect(lines, kind).not.toContain("git diff");
+        expect(lines, kind).toContain("no commit is a safe diff base; read each changed file in full:\n  .cursor/hooks.json");
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("asks for the changed files to be read in full when there is no committed baseline to diff against", async () => {
+    const root = await seedProject();
+    await runTrustLockFlow(root, ["trust", "lock"]);
+    await writeFile(path.join(root, ".cursor", "hooks.json"), JSON.stringify({ version: 1, changed: true }));
+
+    const review = await reviewText(root);
+    expect(review).toContain("Enforcement files changed");
+    expect(review).toMatch(/No committed approval to diff against; read each changed file in full:\n {2}\.cursor\/hooks\.json/);
+    expect(review).not.toContain("git diff");
   });
 });
 
