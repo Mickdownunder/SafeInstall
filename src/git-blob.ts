@@ -136,6 +136,20 @@ export function toRepoRelative(root: string, absolutePath: string): string {
  * (or git itself is unavailable). Decision records require a repository —
  * callers turn undefined into their own explicit, non-silent handling.
  */
+/**
+ * The full id of the last commit that changed `relativePath` (relative to
+ * `cwd`), or undefined outside git, without history, or when no commit
+ * touches the path.
+ */
+export async function lastCommitTouching(cwd: string, relativePath: string): Promise<string | undefined> {
+  try {
+    const commit = await runGitText(cwd, ["log", "-1", "--format=%H", "--", relativePath]);
+    return /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(commit) ? commit : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function resolveGitRepo(cwd: string): Promise<GitRepoContext | undefined> {
   let root: string;
   try {
