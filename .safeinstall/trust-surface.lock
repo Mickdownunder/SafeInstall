@@ -23,13 +23,13 @@
     {
       "path": ".github/workflows/safeinstall-trust.yml",
       "kind": "enforcement",
-      "sha256": "d65b9a2e3040dce72c64bce8d584c6d2ccf0f22587b124435963e659bc7a0e73",
+      "sha256": "0de12337bffa2c3a4b70fa7c70ef4d7c84e380647d4d72d1bc0992e5cd60ccc3",
       "hiddenUnicode": []
     },
     {
       "path": ".mcp.json",
       "kind": "tool",
-      "sha256": "1b5703a2ca81d9c4d5b65ef50d0444fedfeefbe3d5f5de9270c3aeaa03b96af1",
+      "sha256": "9b2b67852ef5fe2c17a9072eb25ba73dc4a456ff3da8e081f1f4835d1023f26c",
       "hiddenUnicode": []
     },
     {
@@ -43,11 +43,11 @@
     {
       "name": "safeinstall",
       "source": ".mcp.json",
-      "commandHash": "08e9a7d0009facac253354d7378c7dc4a7c44680843f51bc9ed0900a434c3c56",
+      "commandHash": "2b1dbb099012875878e154455cad1b07d1684a81febddfeb5e4141c9fe9c0bf3",
       "envKeys": [],
       "unpinned": false
     }
   ],
-  "approvedAt": "2026-11-17T22:56:04.947Z",
-  "ledgerHead": "6ea0d1a0d7bc2cac676fba8f60b5779d98c85a2cd5f85f1022d0ee2903856adc"
+  "approvedAt": "2026-12-01T09:46:50.122Z",
+  "ledgerHead": "62d71963675af0ba31148a0cc67865ff184f043c5032fd26464fd10d2a485917"
 }
