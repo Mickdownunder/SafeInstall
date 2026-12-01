@@ -168,7 +168,6 @@ function parseMode(argv: string[]): TrustSurfaceMode | Error {
     let value: string | undefined;
     if (token === "--mode") {
       value = argv[index + 1];
-      index += 1;
     } else if (token.startsWith("--mode=")) {
       value = token.slice("--mode=".length);
     } else {
