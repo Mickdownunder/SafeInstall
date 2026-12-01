@@ -1,4 +1,6 @@
-import { lastCommitTouching } from "./git-blob";
+import { realpath } from "node:fs/promises";
+import path from "node:path";
+import { bindFileAsStaged, blobOidAtRef, lastCommitTouching, resolveGitRepo, toRepoRelative } from "./git-blob";
 import { TRUST_LOCK_RELATIVE_PATH } from "./trust-surface";
 import type { TrustFinding, TrustFindingKind, TrustSurfaceFileDrift, TrustSurfaceKind } from "./trust-surface";
 
@@ -11,8 +13,11 @@ import type { TrustFinding, TrustFindingKind, TrustSurfaceFileDrift, TrustSurfac
  * The lock stores hashes, not content, so SafeInstall cannot show the change
  * itself. An approval is committed together with the lock, so the commit that
  * last changed the committed lock holds the approved state, and the review
- * names the exact `git diff` against it. Without such a commit it says so and
- * asks for the files to be read in full instead of implying a diff exists.
+ * names the exact `git diff` against it. That commit is a diff base only while
+ * the lock on disk is the one it holds: an approval that was never committed
+ * moved the baseline past every commit. Without a matching commit the review
+ * says so and asks for the files to be read in full instead of implying a
+ * diff exists.
  */
 
 const FINDING_ORDER: Partial<Record<TrustFindingKind, number>> = {
@@ -71,24 +76,33 @@ export async function approvalReviewLines(
   }
 
   const baselineInDoubt = findings.some((finding) => BASELINE_DOUBT.has(finding.kind));
-  const approvedCommit = baselineInDoubt ? undefined : await lastCommitTouching(root, TRUST_LOCK_RELATIVE_PATH);
   if (baselineInDoubt) {
-    lines.push("The trust lock or its history is in doubt, so no commit is a safe diff base; read each changed file in full:");
-    lines.push(...ordered.map((file) => `  ${file.path}`));
-    return lines;
+    return [
+      ...lines,
+      ...readInFull("The trust lock or its history is in doubt, so no commit is a safe diff base; read each changed file in full:", ordered)
+    ];
   }
-  if (!approvedCommit) {
-    lines.push("No committed approval to diff against; read each changed file in full:");
-    lines.push(...ordered.map((file) => `  ${file.path}`));
-    return lines;
+  const base = await approvedDiffBase(root);
+  if (base.kind === "none") {
+    return [...lines, ...readInFull("No committed approval to diff against; read each changed file in full:", ordered)];
+  }
+  if (base.kind === "uncommitted") {
+    return [
+      ...lines,
+      ...readInFull(
+        "The current approval was never committed, so no commit holds the state these changes are measured against; read each changed file in full:",
+        ordered
+      )
+    ];
   }
 
+  const short = base.commit.slice(0, 12);
   const changed = ordered.filter((file) => file.change !== "added");
   const added = ordered.filter((file) => file.change === "added");
   if (changed.length > 0) {
     lines.push(
-      `Changes since the last approved commit (${approvedCommit.slice(0, 12)}):`,
-      `  git diff ${approvedCommit.slice(0, 12)} -- ${changed.map((file) => shellWord(file.path)).join(" ")}`
+      `Changes since the last approved commit (${short}):`,
+      `  git -C ${shellWord(root)} diff ${short} -- ${changed.map((file) => shellWord(file.path)).join(" ")}`
     );
   }
   if (added.length > 0) {
@@ -96,4 +110,43 @@ export async function approvalReviewLines(
     lines.push(...added.map((file) => `  ${file.path}`));
   }
   return lines;
+}
+
+function readInFull(heading: string, files: TrustSurfaceFileDrift[]): string[] {
+  return [heading, ...files.map((file) => `  ${file.path}`)];
+}
+
+type DiffBase = { kind: "none" } | { kind: "uncommitted" } | { kind: "commit"; commit: string };
+
+/**
+ * The commit that holds the approved state the drift is measured against.
+ * Drift is computed from the lock on disk, so the commit that last changed the
+ * lock is that state only when its lock blob is the one on disk; otherwise the
+ * baseline was approved after that commit and diffing against it would show
+ * the wrong change, or none.
+ */
+async function approvedDiffBase(root: string): Promise<DiffBase> {
+  const repo = await resolveGitRepo(root);
+  if (!repo) {
+    return { kind: "none" };
+  }
+  let canonicalRoot: string;
+  try {
+    canonicalRoot = await realpath(root);
+  } catch {
+    return { kind: "none" };
+  }
+  const lockPath = toRepoRelative(repo.root, path.join(canonicalRoot, TRUST_LOCK_RELATIVE_PATH));
+  const commit = await lastCommitTouching(repo.root, lockPath);
+  if (!commit) {
+    return { kind: "none" };
+  }
+  const [committed, onDisk] = await Promise.all([
+    blobOidAtRef(repo, commit, lockPath),
+    bindFileAsStaged(repo, lockPath).catch(() => undefined)
+  ]);
+  if (committed === undefined || onDisk === undefined || committed !== onDisk.blobOid) {
+    return { kind: "uncommitted" };
+  }
+  return { kind: "commit", commit };
 }

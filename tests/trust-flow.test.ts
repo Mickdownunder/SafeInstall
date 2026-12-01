@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -642,7 +643,7 @@ describe("runTrustApproveFlow", () => {
       const review = await reviewText(dir);
       expect(review).toContain("Enforcement files changed");
       expect(review.indexOf("Enforcement surface drift")).toBeLessThan(review.indexOf("Instruction surface drift"));
-      expect(review).toContain(`git diff ${approved.slice(0, 12)} -- .cursor/hooks.json AGENTS.md`);
+      expect(review).toContain(`git -C ${dir} diff ${approved.slice(0, 12)} -- .cursor/hooks.json AGENTS.md`);
       expect(review).toMatch(/New since the last approval, read in full:\n {2}\.claude\/settings\.json/);
     } finally {
       await cleanup();
@@ -659,10 +660,10 @@ describe("runTrustApproveFlow", () => {
       const files = [{ path: ".cursor/hooks.json", kind: "enforcement" as const, change: "modified" as const }];
 
       const trusted = (await approvalReviewLines(dir, files, [])).join("\n");
-      expect(trusted).toContain("git diff ");
+      expect(trusted).toContain("git -C ");
       for (const kind of ["lock-forged", "ledger-mismatch", "mirror-mismatch"] as const) {
         const lines = (await approvalReviewLines(dir, files, [{ kind, message: kind }])).join("\n");
-        expect(lines, kind).not.toContain("git diff");
+        expect(lines, kind).not.toContain("git -C");
         expect(lines, kind).toContain("no commit is a safe diff base; read each changed file in full:\n  .cursor/hooks.json");
       }
     } finally {
@@ -678,7 +679,50 @@ describe("runTrustApproveFlow", () => {
     const review = await reviewText(root);
     expect(review).toContain("Enforcement files changed");
     expect(review).toMatch(/No committed approval to diff against; read each changed file in full:\n {2}\.cursor\/hooks\.json/);
-    expect(review).not.toContain("git diff");
+    expect(review).not.toContain("git -C");
+  });
+
+  it("offers no diff base when the approval the drift is measured against was never committed", async () => {
+    const repos: string[] = [];
+    const { dir, cleanup } = await createRepoFixture(repos);
+    try {
+      await seedProjectAt(dir);
+      await runTrustLockFlow(dir, ["trust", "lock"]);
+      commitAll(dir, "approved trust surface");
+      await writeFile(path.join(dir, "AGENTS.md"), "# rules, edited\n");
+      await reviewText(dir);
+      // Back to the committed content: drift against the uncommitted approval,
+      // while a diff against the committed one would be empty.
+      await writeFile(path.join(dir, "AGENTS.md"), "# rules\n");
+
+      const review = await reviewText(dir);
+      expect(review).toContain("Instruction surface drift");
+      expect(review).toMatch(/The current approval was never committed[^\n]*read each changed file in full:\n {2}AGENTS\.md/);
+      expect(review).not.toContain("git -C");
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("names a diff that shows the change from any working directory when the trust root is a subdirectory", async () => {
+    const repos: string[] = [];
+    const { dir, cleanup } = await createRepoFixture(repos);
+    try {
+      const root = await seedProjectAt(path.join(dir, "app"));
+      await mkdir(path.join(dir, "src"), { recursive: true });
+      await writeFile(path.join(dir, "src", "index.ts"), "export {};\n");
+      await runTrustLockFlow(root, ["trust", "lock"]);
+      commitAll(dir, "approved trust surface");
+      await writeFile(path.join(root, "AGENTS.md"), "# rules, edited\n");
+
+      const review = await reviewText(root);
+      const command = /^ {2}(git -C .+ diff .+)$/m.exec(review)?.[1];
+      expect(command).toBeDefined();
+      const shown = execFileSync("sh", ["-c", command ?? "false"], { cwd: path.join(dir, "src"), encoding: "utf8" });
+      expect(shown).toContain("+# rules, edited");
+    } finally {
+      await cleanup();
+    }
   });
 });
 
