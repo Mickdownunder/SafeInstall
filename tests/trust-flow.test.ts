@@ -643,7 +643,8 @@ describe("runTrustApproveFlow", () => {
       const review = await reviewText(dir);
       expect(review).toContain("Enforcement files changed");
       expect(review.indexOf("Enforcement surface drift")).toBeLessThan(review.indexOf("Instruction surface drift"));
-      expect(review).toContain(`git -C ${dir} diff ${approved.slice(0, 12)} -- .cursor/hooks.json AGENTS.md`);
+      // The root is shell-quoted where it needs it (Windows: backslashes, 8.3 names).
+      expect(review).toMatch(new RegExp(`\\n {2}git -C \\S+ diff ${approved.slice(0, 12)} -- \\.cursor/hooks\\.json AGENTS\\.md\\n`));
       expect(review).toMatch(/New since the last approval, read in full:\n {2}\.claude\/settings\.json/);
     } finally {
       await cleanup();
