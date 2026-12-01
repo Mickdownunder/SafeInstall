@@ -72,7 +72,6 @@ export function parseCiProvider(argv: string[]): CiProvider | undefined | Error 
     let value: string | undefined;
     if (token === "--ci") {
       value = argv[index + 1];
-      index += 1;
     } else if (token.startsWith("--ci=")) {
       value = token.slice("--ci=".length);
     } else {
@@ -158,7 +157,7 @@ async function fetchVerifierDistribution(
     });
   } catch (error) {
     if (isTimeoutError(error)) {
-      throw new Error(`Registry error: timed out while fetching ${label}.`);
+      throw new Error(`Registry error: timed out while fetching ${label}.`, { cause: error });
     }
     throw error;
   }

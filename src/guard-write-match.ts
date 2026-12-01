@@ -184,7 +184,7 @@ function matchCells(cells: PatternCell[], text: string, prefix: boolean): boolea
     const key = ci * width + si;
     const cached = memo.get(key);
     if (cached !== undefined) return cached;
-    let result = false;
+    let result: boolean;
     if (prefix && si === text.length) {
       result = true;
     } else if (ci === cells.length) {

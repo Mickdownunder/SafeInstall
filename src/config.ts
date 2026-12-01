@@ -439,7 +439,8 @@ export async function loadConfig(
   } catch (error) {
     if (explicitPath) {
       throw new Error(
-        `Config error: cannot read config file at ${configPath} (${error instanceof Error ? error.message : String(error)}).`
+        `Config error: cannot read config file at ${configPath} (${error instanceof Error ? error.message : String(error)}).`,
+        { cause: error }
       );
     }
     throw error;
