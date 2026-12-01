@@ -70,7 +70,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@types/node": "^25.9.1",
+    "@types/node": "^26.6.11",
     "@types/npm-package-arg": "^6.1.4",
     "@types/semver": "^7.7.1",
     "eslint": "10.16.0",
