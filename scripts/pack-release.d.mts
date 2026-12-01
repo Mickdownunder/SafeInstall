@@ -17,3 +17,8 @@ export interface RuntimeLockfile {
 export function buildRuntimeLockfile(manifest: Record<string, unknown>, lockfile: unknown): RuntimeLockfile;
 
 export function releaseManifest(manifest: Record<string, unknown>): Record<string, unknown>;
+
+export function unexpectedReleaseFiles(
+  packedPaths: string[],
+  intended: { rootFiles: string[]; modules: string[]; bundled: string[] }
+): string[];
