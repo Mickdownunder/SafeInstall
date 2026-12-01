@@ -7,6 +7,10 @@
 - `trust approve` shows what to read before the reviewer answers. Enforcement changes come first, with a note that they decide what SafeInstall blocks and whether the guard and the CI check run. The review names the exact `git -C <root> diff` against the commit that last changed the committed trust lock, which holds the last approved state, and lists files added since then to be read in full; the command shows the change from any working directory. Outside git, without a committed lock, when the lock on disk is an approval that was never committed, or when the lock, ledger or mirror is itself in doubt, it names no diff base and asks for every changed file to be read in full. Before, it listed changed paths only, so a one-line rules edit and a rewrite of the enforcement files read the same.
 - The workflow that `trust lock --ci github` writes pins `actions/checkout` v7.0.1 (was v7.0.0), the version this repository's own trust workflow runs.
 
+### Security
+
+- `cross-spawn` is pinned to 7.1.0 through a pnpm override (was 7.0.6; GHSA-ghv9-86vm-4v8m, command injection when spawning Windows batch files). It reaches the repository through the MCP SDK and ESLint and ships inside the agent plugin's runtime; plugin 0.1.2 carries the fixed version. The published CLI package does not contain it.
+
 ## 0.16.1 - 2026-12-01
 
 ### Fixed

@@ -1,9 +1,9 @@
 # SafeInstall plugin
 
-Last verified: 2026-10-01
+Last verified: 2026-12-01
 
 The existing SafeInstall engine, packaged for local Codex/ChatGPT Work plugin
-hosts. Plugin version **0.1.1** bundles CLI **0.15.0**. It is not a new policy
+hosts. Plugin version **0.1.2** bundles CLI **0.16.1**. It is not a new policy
 engine, an OS sandbox, a vulnerability scanner, or a public-directory listing.
 
 ## What you get
@@ -19,16 +19,16 @@ engine, an OS sandbox, a vulnerability scanner, or a public-directory listing.
 
 ## Download the public release
 
-Download `safeinstall-plugin-0.1.1.tgz` and `SHA256SUMS` from
-[the plugin release](https://github.com/Mickdownunder/SafeInstall/releases/tag/plugin-v0.1.1).
+Download `safeinstall-plugin-0.1.2.tgz` and `SHA256SUMS` from
+[the plugin release](https://github.com/Mickdownunder/SafeInstall/releases/tag/plugin-v0.1.2).
 Verify the archive's SHA256 against `SHA256SUMS`, then extract it into a new
 directory. The extracted directory contains `safeinstall/` and
 `.agents/plugins/marketplace.json`; register that directory as the marketplace
 using the commands below. No repository checkout or npm installation is needed.
-For example, after extracting into `~/Downloads/safeinstall-plugin-0.1.1`:
+For example, after extracting into `~/Downloads/safeinstall-plugin-0.1.2`:
 
 ```sh
-codex plugin marketplace add "$HOME/Downloads/safeinstall-plugin-0.1.1"
+codex plugin marketplace add "$HOME/Downloads/safeinstall-plugin-0.1.2"
 codex plugin add safeinstall@safeinstall-local
 ```
 
@@ -38,7 +38,7 @@ Unsupported versions stop with an explicit error rather than silently disabling
 signature verification. Public download does not mean approval or listing in
 OpenAI's directory.
 
-`safeinstall-plugin-0.1.1.zip` is a plugin-only distribution archive with
+`safeinstall-plugin-0.1.2.zip` is a plugin-only distribution archive with
 `plugin.json` at the archive root, not an eligible public-directory submission.
 The [current submission rules](https://developers.openai.com/plugins/deploy/submission)
 exclude lifecycle hooks. This package contains a hook and local stdio MCP; the
@@ -56,7 +56,7 @@ node scripts/build-plugin.mjs
 ```
 
 The output is `dist/plugins/` (local marketplace with a `safeinstall/` plugin)
-and `dist/safeinstall-plugin-0.1.1.tgz` (the same marketplace and plugin).
+and `dist/safeinstall-plugin-0.1.2.tgz` (the same marketplace and plugin).
 The builder compiles the current engine, includes runtime dependencies and
 required MCP/Sigstore peers, retains dependency licenses, and creates
 `runtime/inventory.json` with package versions and the source lockfile digest.

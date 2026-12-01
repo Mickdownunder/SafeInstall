@@ -97,7 +97,8 @@
       "source-map-js": "1.2.2",
       "cacache": "21.0.2",
       "minimatch@>=7": "11.0.8",
-      "body-parser": "2.4.0"
+      "body-parser": "2.4.0",
+      "cross-spawn": "7.1.0"
     }
   }
 }
