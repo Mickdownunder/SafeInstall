@@ -1,9 +1,10 @@
 # RFC-001: Verifiable Dependency Decisions
 
 - **Status:** R2 — the trust-root questions R1 left open are **decided** (§14).
-  Partially implemented: the base-branch-loaded, hash-pinned CI trust check
-  shipped in 0.12.0; the external verifier repository and the decision-record
-  commands are in progress against this revision.
+  Implemented through L1: the base-branch-loaded, hash-pinned CI trust check
+  (0.12.0), the external verifier repository invoked by full commit SHA, the
+  decision-record commands and the Attack Lab (0.13.0). L2 signing, an
+  external audit and 1.0 are open; §15 tracks the roadmap.
 - **Author:** SafeInstall maintainers
 - **Created:** 2026-07-09
 - **Revised:** 2026-07-11 (R2 — decisions folded in; shipped state reflected)
@@ -16,6 +17,7 @@
 | R0 | 2026-07-09 | Original draft |
 | R1 | 2026-07-10 | Adversarial security review (§13); owner decision on the verifier model recorded |
 | R2 | 2026-07-11 | Open trust-root questions decided with rationale (§14); shipped 0.12.0 state folded into §2/§3/§10; §5–§7 rewritten against blob-OID binding and RFC 8785 canonicalization; solo-maintainer residual made explicit (§3, §13) |
+| R2.1 | 2026-12-01 | §15 added: roadmap status moved here from issue #41, with what shipped and what is open |
 
 > **Reading order:** §14 holds the R2 decisions and their rationale — each
 > §13 finding now carries a pointer to the decision that resolves (or
@@ -887,3 +889,24 @@ the old source are invalidated by namespace bump.
 | pnpm `minimumReleaseAgeStrict: false` silently falls back | §8 downgrade findings |
 | Codex approve-gate gap: `CODEX_SHELL` missing from the refusal list (fixed 0.11.1) | §3 human-gate rules; Attack Lab seed |
 | Mirror reconciliation moved to hash-chain containment so legitimate advancement stays silent (#33) | §9 rollback |
+
+## 15. Roadmap status
+
+This section is the single source for the sequence of the provability
+chapter. It replaces issue #41, which carried the plan from 2026-07-11 until
+2026-12-01. Status is read against the code and the changelog, not intent.
+
+| Step | Scope | Status |
+|---|---|---|
+| 1 | RFC-001 R2: canonical JSON, git blob OIDs, registry as trust root, non-registry sources as explicit findings, multi-lockfile semantics, time semantics | Done (R2, 2026-07-11; §14) |
+| 2 | External verifier and governance: separate `safeinstall-verifier` repository, invoked only by full commit SHA, integrity-pinned CLI, adversarial suite required on every change | Done. The trust workflow invokes the verifier by full commit SHA since #59; the suite covers tampered workflow, policy, registry URL, forged lock, name-spoofed check, removed baseline, naive consistent rewrite and corrupt tarball |
+| 3 | L0/L1 decision records as one end-to-end slice | Done in 0.13.0: L0 records on every policy-evaluated install, `decisions verify`, and `decisions authorize` as the L1 re-authorization gate |
+| 4 | Attack Lab, eval-system first, against that slice | Done in 0.13.0 (`attack-lab/`, `node attack-lab/run.mjs`), kept current with each release |
+| 5 | L2: signed in-toto/Sigstore authorization | Partly done. `decisions attest` builds the canonical in-toto statement a Sigstore keyless signature will cover, and `decisions verify-attestation` checks it non-cryptographically. Signing (`sigstore.attest`, needs an OIDC identity) and bundle verification against an expected workflow identity are open |
+| 6 | Independent external audit, findings fixed | Open |
+| 7 | 1.0 once the record schema and CLI contracts are stable | Open |
+
+The independent-human-review residual (L3, K2/K3) stays a documented limit
+in SECURITY.md: the project is maintained solo by decision (2026-07-11), and
+a second maintainer is added from the contributor pool, not appointed for
+availability.
